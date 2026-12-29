@@ -1,5 +1,7 @@
 # Infrastructure security with Defender for AI
 
+> **Disclaimer:** This is a personal sample, not official Microsoft guidance or a supported Microsoft product. It's provided as is, without warranty or support. You're responsible for its use, any costs and any alerts it generates.
+
 Trigger two AI threats in your own Azure subscription and see how Microsoft Defender for Cloud reports them:
 
 | Scenario | OWASP LLM risk | Expected result |
