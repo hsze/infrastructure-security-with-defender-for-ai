@@ -2,12 +2,15 @@
 
 > **Disclaimer:** This is a personal sample, not official Microsoft guidance or a supported Microsoft product. It's provided as is, without warranty or support. You're responsible for its use, any costs and any alerts it generates.
 
-Trigger two AI threats in your own Azure subscription and see how Microsoft Defender for Cloud reports them:
+Test three AI threat scenarios in your own Azure subscription and see how Microsoft Defender for Cloud reports them:
 
-| Scenario | OWASP LLM risk | Expected result |
+| Scenario | Alert | Sample test result |
 |---|---|---|
-| Jailbreak | LLM01 Prompt Injection | Request blocked (HTTP 400) and an alert: `AI.Azure_Jailbreak.ContentFiltering.BlockedAttempt` |
-| Wallet abuse | LLM10 Unbounded Consumption | Possible alert: `AI.Azure_DOWDuplicateRequests` |
+| Jailbreak (OWASP LLM01 Prompt Injection) | `AI.Azure_Jailbreak.ContentFiltering.BlockedAttempt` | Request blocked (HTTP 400); alert observed |
+| Suspicious user agent | `AI.Azure_AccessFromSuspiciousUserAgent` | Harmless request succeeded; alert observed |
+| Wallet abuse (OWASP LLM10 Unbounded Consumption) | `AI.Azure_DOWDuplicateRequests` or `AI.Azure_DOWVolumeAnomaly` | 2,000 identical requests succeeded; no wallet alert observed by the next morning |
+
+These are observations from one test environment, not guarantees. Alert criteria and timing may vary.
 
 > Use a non-production subscription that you own or are authorized to test. These scripts generate real security alerts, so tell your security operations team first.
 
@@ -40,6 +43,7 @@ export DEPLOY="<deployment-name>"
 ./demo.sh preflight    # plan is on and jailbreaks are blocked
 ./demo.sh baseline     # a normal request succeeds
 ./demo.sh jailbreak    # the request is blocked
+./demo.sh user-agent   # benign prompt with a suspicious User-Agent header
 ./demo.sh wallet       # 500 identical requests
 ./demo.sh alerts       # AI alerts in the subscription
 ```
@@ -50,13 +54,15 @@ The script signs in with Microsoft Entra ID, so no API keys are needed. It assum
 
 Go to Defender for Cloud > **Security alerts** and filter to your AI resource. Alerts can also be investigated in the Microsoft Defender portal.
 
-The jailbreak alert usually takes a few minutes. With prompt evidence on, it can show the prompt, caller IP and identity, user agent and application name.
+In the sample test, the jailbreak and suspicious user-agent alerts appeared within a few minutes. With prompt evidence on, the jailbreak alert can show the prompt, caller IP and identity, user agent and application name. HTTP 200 for the user-agent request means it was processed, not that an alert was generated; check the alert separately.
 
-The script sends a `user_security_context` with placeholder values: end-user IP `203.0.113.10` and an all-zero end-user ID (override with `END_USER_ID`). In a real application, your code passes the real values.
+The baseline, jailbreak and wallet scenarios send a `user_security_context` with placeholder values: end-user IP `203.0.113.10` and an all-zero end-user ID (override with `END_USER_ID`). The user-agent scenario follows the workshop request and does not send this context. In a real application, your code passes the real values.
+
+The user-agent scenario uses `Fuzz Faster U Fool v1.5.0`, the header in the executable cell of Microsoft's [Defender for AI workshop notebook](https://github.com/Azure/Microsoft-Defender-for-Cloud/blob/main/Simulations/Microsoft%20Defender%20for%20Cloud%20AI%20Services%20Detections/workshop/files/DfAI-Eval.ipynb).
 
 ## About wallet abuse
 
-The detection threshold isn't published and the detection isn't immediate, so **an alert isn't guaranteed**. Run it well ahead of any demo and check again several hours later. You can raise the volume with `COUNT` (up to 5000) and `PARALLEL`:
+Microsoft doesn't publish a reproducible request threshold or expected alert latency, so **an alert isn't guaranteed**. In the sample test, neither wallet alert appeared by the next morning after a burst of 2,000 identical successful requests. Run it well ahead of any demo. You can raise the volume with `COUNT` (up to 5000) and `PARALLEL`:
 
 ```bash
 COUNT=2000 PARALLEL=20 ./demo.sh wallet
